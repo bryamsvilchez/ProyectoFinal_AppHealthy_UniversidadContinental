@@ -1,0 +1,28 @@
+Function definition:
+CREATE OR REPLACE FUNCTION public.sp_create_or_get_profile(p_firebase_uid text, p_name text, p_email text)
+ RETURNS TABLE(profiles_id uuid, firebase_uid text, prof_name text, prof_email text, prof_created_at timestamp without time zone, is_new boolean)
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+    -- Intentar insertar
+    INSERT INTO tblProfiles (Firebase_UID, Prof_name, Prof_email)
+    VALUES (p_firebase_uid, p_name, p_email)
+    ON CONFLICT (Firebase_UID) DO NOTHING;
+
+    RETURN QUERY
+    SELECT 
+        p.Profiles_ID,
+        p.Firebase_UID,
+        p.Prof_name,
+        p.Prof_email,
+        p.Prof_created_at,
+        (p.Prof_created_at > NOW() - INTERVAL '5 seconds') AS is_new
+    FROM tblProfiles p
+    WHERE p.Firebase_UID = p_firebase_uid;
+END;
+$function$
+
+
+Error executing:
+column reference "firebase_uid" is ambiguous
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.

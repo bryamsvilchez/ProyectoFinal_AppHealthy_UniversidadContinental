@@ -1,0 +1,102 @@
+--- sp_get_habits_last_7_days ---
+CREATE OR REPLACE FUNCTION public.sp_get_habits_last_7_days(p_firebase_uid text)
+ RETURNS TABLE(d_date date, d_water_ml integer, d_sleep_hours numeric, d_exercise_min integer, d_mood integer)
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        h.D_date, h.D_water_ml,
+        h.D_sleep_hours, h.D_exercise_min, h.D_mood
+    FROM tblDaily_Habits h
+    INNER JOIN tblProfiles p ON p.Profiles_ID = h.Profiles_ID
+    WHERE p.Firebase_UID = p_firebase_uid
+    AND h.D_date >= CURRENT_DATE - INTERVAL '7 days'
+    ORDER BY h.D_date DESC;
+END;
+$function$
+
+
+--- sp_get_habits_last_30_days ---
+CREATE OR REPLACE FUNCTION public.sp_get_habits_last_30_days(p_firebase_uid text)
+ RETURNS TABLE(d_date date, d_water_ml integer, d_sleep_hours numeric, d_exercise_min integer, d_mood integer)
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        h.D_date, h.D_water_ml,
+        h.D_sleep_hours, h.D_exercise_min, h.D_mood
+    FROM tblDaily_Habits h
+    INNER JOIN tblProfiles p ON p.Profiles_ID = h.Profiles_ID
+    WHERE p.Firebase_UID = p_firebase_uid
+    AND h.D_date >= CURRENT_DATE - INTERVAL '30 days'
+    ORDER BY h.D_date DESC;
+END;
+$function$
+
+
+--- sp_get_today_habit ---
+CREATE OR REPLACE FUNCTION public.sp_get_today_habit(p_firebase_uid text)
+ RETURNS TABLE(dailyhabits_id uuid, d_date date, d_water_ml integer, d_sleep_hours numeric, d_exercise_min integer, d_mood integer)
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        h.DailyHabits_ID, h.D_date, h.D_water_ml,
+        h.D_sleep_hours, h.D_exercise_min, h.D_mood
+    FROM tblDaily_Habits h
+    INNER JOIN tblProfiles p ON p.Profiles_ID = h.Profiles_ID
+    WHERE p.Firebase_UID = p_firebase_uid
+    AND h.D_date = CURRENT_DATE;
+END;
+$function$
+
+
+--- sp_get_active_goal ---
+CREATE OR REPLACE FUNCTION public.sp_get_active_goal(p_firebase_uid text)
+ RETURNS TABLE(goals_id uuid, goal_water_ml integer, goal_sleep_hours numeric, goal_exercise_days integer, goal_created_at timestamp without time zone)
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        g.Goals_ID, g.Goal_water_ml,
+        g.Goal_sleep_hours, g.Goal_exercise_days,
+        g.Goal_created_at
+    FROM tblGoals g
+    INNER JOIN tblProfiles p ON p.Profiles_ID = g.Profiles_ID
+    WHERE p.Firebase_UID = p_firebase_uid
+    AND g.Goal_is_active = TRUE
+    LIMIT 1;
+END;
+$function$
+
+
+--- sp_get_weekly_insight ---
+CREATE OR REPLACE FUNCTION public.sp_get_weekly_insight(p_firebase_uid text)
+ RETURNS TABLE(avg_water_ml numeric, avg_sleep_hours numeric, exercise_days_count integer, dominant_mood integer, sleep_trend numeric)
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        ROUND(AVG(h.D_water_ml), 0) AS avg_water_ml,
+        ROUND(AVG(h.D_sleep_hours), 1) AS avg_sleep_hours,
+        COUNT(CASE WHEN h.D_exercise_min > 0 THEN 1 END)::INT AS exercise_days_count,
+        MODE() WITHIN GROUP (ORDER BY h.D_mood)::INT AS dominant_mood,
+        ROUND(
+            (AVG(CASE WHEN h.D_date >= CURRENT_DATE - INTERVAL '3 days' 
+                THEN h.D_sleep_hours END) -
+            AVG(CASE WHEN h.D_date < CURRENT_DATE - INTERVAL '3 days' 
+                THEN h.D_sleep_hours END)) * 100, 1
+        ) AS sleep_trend
+    FROM tblDaily_Habits h
+    INNER JOIN tblProfiles p ON p.Profiles_ID = h.Profiles_ID
+    WHERE p.Firebase_UID = p_firebase_uid
+    AND h.D_date >= CURRENT_DATE - INTERVAL '7 days';
+END;
+$function$
+
+
